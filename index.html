@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GST Invoice Generator</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="app-header no-print">
+    <div>
+      <h1>GST Invoice Generator</h1>
+      <p>Create, save and print GST invoices</p>
+    </div>
+    <nav>
+      <button type="button" class="nav-btn active" data-view="editor">Invoice Editor</button>
+      <button type="button" class="nav-btn" data-view="history">History</button>
+      <button type="button" class="nav-btn" data-view="settings">Business Profile</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section id="dashboard" class="dashboard no-print">
+      <article>
+        <span>This month</span>
+        <strong id="monthTotal">₹0.00</strong>
+        <small>Total invoiced</small>
+      </article>
+      <article>
+        <span>Unpaid amount</span>
+        <strong id="unpaidTotal">₹0.00</strong>
+        <small>Draft / sent invoices</small>
+      </article>
+      <article>
+        <span>Overdue</span>
+        <strong id="overdueCount">0</strong>
+        <small>Past due date</small>
+      </article>
+    </section>
+
+    <section id="editorView" class="view">
+      <div class="section-heading no-print">
+        <div>
+          <h2>Invoice Editor</h2>
+          <p>Enter details and review the live calculation.</p>
+        </div>
+        <button type="button" id="newInvoiceBtn" class="secondary">New invoice</button>
+      </div>
+
+      <form id="invoiceForm" class="panel no-print">
+        <div class="form-grid">
+          <label>Client name *
+            <input id="clientName" required placeholder="Customer / company name">
+          </label>
+
+          <label>Client GSTIN
+            <input id="clientGstin" maxlength="15" placeholder="15-character GSTIN">
+            <small id="gstinMessage" class="hint">Optional. Format check only.</small>
+          </label>
+
+          <label>Client address
+            <textarea id="clientAddress" rows="2" placeholder="Billing address"></textarea>
+          </label>
+
+          <label>Client state code
+            <input id="clientStateCode" maxlength="2" placeholder="e.g. 33">
+          </label>
+
+          <label>Client email
+            <input id="clientEmail" type="email" placeholder="name@example.com">
+          </label>
+
+          <label>Invoice date *
+            <input id="issueDate" type="date" required>
+          </label>
+
+          <label>Due date *
+            <input id="dueDate" type="date" required>
+          </label>
+        </div>
+
+        <div class="table-heading">
+          <h3>Line items</h3>
+          <button type="button" id="addItemBtn" class="secondary">+ Add item</button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="item-entry">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>HSN/SAC</th>
+                <th>Qty</th>
+                <th>Unit</th>
+                <th>Rate (₹)</th>
+                <th>Discount %</th>
+                <th>GST %</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="itemRows"></tbody>
+          </table>
+        </div>
+
+        <label class="notes-label">Notes / terms
+          <textarea id="notes" rows="2" placeholder="Payment terms, delivery notes, etc."></textarea>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="primary">Save invoice</button>
+          <button type="button" id="previewBtn" class="secondary">Update preview</button>
+          <button type="button" id="printBtn" class="secondary">Print / Save PDF</button>
+        </div>
+
+        <p id="formMessage" class="message" role="status"></p>
+      </form>
+
+      <section class="invoice-paper" id="invoicePreview">
+        <div class="invoice-top">
+          <div class="business-block">
+            <img id="previewLogo" alt="Business logo" hidden>
+            <h2 id="previewBusinessName">Your Business Name</h2>
+            <p id="previewBusinessAddress">Business address</p>
+            <p id="previewBusinessGstin">GSTIN: —</p>
+          </div>
+
+          <div class="invoice-title">
+            <h1>TAX INVOICE</h1>
+            <p id="previewNumber">Invoice: New</p>
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="invoice-meta">
+          <div>
+            <b>Bill To</b>
+            <p id="previewClient">Client name</p>
+            <p id="previewClientAddress"></p>
+            <p id="previewClientGstin"></p>
+          </div>
+
+          <div>
+            <p><b>Invoice Date:</b> <span id="previewIssueDate">—</span></p>
+            <p><b>Due Date:</b> <span id="previewDueDate">—</span></p>
+            <p><b>Supply:</b> <span id="previewSupply">—</span></p>
+          </div>
+        </div>
+
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Description</th>
+              <th>HSN/SAC</th>
+              <th>Qty</th>
+              <th>Rate</th>
+              <th>Discount</th>
+              <th>Taxable</th>
+              <th>GST</th>
+              <th>Tax</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="previewItems"></tbody>
+        </table>
+
+        <div class="totals-wrap">
+          <div>
+            <b>Amount in words</b>
+            <p id="amountWords">Rupees Zero Only</p>
+          </div>
+
+          <table class="totals-table">
+            <tbody>
+              <tr>
+                <td>Taxable value</td>
+                <td id="taxableTotal">₹0.00</td>
+              </tr>
+              <tr>
+                <td>Discount</td>
+                <td id="discountTotal">₹0.00</td>
+              </tr>
+              <tr id="cgstRow">
+                <td>CGST</td>
+                <td id="cgstTotal">₹0.00</td>
+              </tr>
+              <tr id="sgstRow">
+                <td>SGST</td>
+                <td id="sgstTotal">₹0.00</td>
+              </tr>
+              <tr id="igstRow">
+                <td>IGST</td>
+                <td id="igstTotal">₹0.00</td>
+              </tr>
+              <tr>
+                <td>Round-off</td>
+                <td id="roundOffTotal">₹0.00</td>
+              </tr>
+              <tr class="grand">
+                <td>Grand total</td>
+                <td id="grandTotal">₹0.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="invoice-bottom">
+          <div>
+            <b>Bank details</b>
+            <p id="previewBank">Add bank details in Business Profile.</p>
+            <b>Terms</b>
+            <p id="previewNotes">—</p>
+          </div>
+
+          <div class="signature">
+            <p>For <span id="signatureName">Your Business</span></p>
+            <div></div>
+            <b>Authorised Signatory</b>
+          </div>
+        </div>
+
+        <p class="thank-you">Thank you for your business.</p>
+      </section>
+    </section>
+
+    <section id="historyView" class="view hidden">
+      <div class="section-heading">
+        <div>
+          <h2>Invoice History</h2>
+          <p>Saved invoices on this browser.</p>
+        </div>
+        <button type="button" id="exportBtn" class="secondary">Export JSON</button>
+      </div>
+
+      <div class="panel table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice No.</th>
+              <th>Client</th>
+              <th>Date</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="settingsView" class="view hidden">
+      <div class="section-heading">
+        <div>
+          <h2>Business Profile</h2>
+          <p>Saved and reused for every invoice.</p>
+        </div>
+      </div>
+
+      <form id="profileForm" class="panel">
+        <div class="form-grid">
+          <label>Business name *
+            <input id="businessName" required>
+          </label>
+
+          <label>Business GSTIN
+            <input id="businessGstin" maxlength="15">
+          </label>
+
+          <label>Address
+            <textarea id="businessAddress" rows="2"></textarea>
+          </label>
+
+          <label>State code
+            <input id="businessStateCode" maxlength="2" placeholder="e.g. 33">
+          </label>
+
+          <label>Bank name
+            <input id="bankName">
+          </label>
+
+          <label>Account number
+            <input id="bankAccount">
+          </label>
+
+          <label>IFSC
+            <input id="bankIfsc">
+          </label>
+
+          <label>UPI ID
+            <input id="bankUpi">
+          </label>
+
+          <label>Invoice prefix
+            <input id="invoicePrefix" value="INV">
+          </label>
+
+          <label>Logo (image)
+            <input id="businessLogo" type="file" accept="image/*">
+            <small class="hint">Use a small image. Large data URLs may exceed browser storage limits.</small>
+          </label>
+        </div>
+
+        <button type="submit" class="primary">Save business profile</button>
+        <p id="profileMessage" class="message" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="no-print">
+    GST Invoice Generator · Local browser application
+  </footer>
+</body>
+</html>
